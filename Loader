@@ -33,22 +33,15 @@ local Scripts = {
         Name = "⭐ • Mm2",
         Description = "Murder Mystery 2 script",
         Accent = Color3.fromRGB(255, 215, 80),
-        Url = "loadstring(game:HttpGet("https://raw.githubusercontent.com/SweetBloxy/SweetHub/refs/heads/main/SweetHubmm2"))()",
+        Url = "loadstring(game:HttpGet("https://raw.githubusercontent.com/SweetBloxy/SweetHub/refs/heads/main/SweetHubMm2"))()",
         Enabled = true
     },
     {
-        Name = "💎 • Mm2 Values",
-        Description = "MM2 weapon values",
+        Name = "💎 • Mmv",
+        Description = "for mmv",
         Accent = Color3.fromRGB(100, 220, 255),
-        Url = "loadstring(game:HttpGet("https://raw.githubusercontent.com/SweetBloxy/SweetHub/refs/heads/main/Mm2Value"))()",
+        Url = "loadstring(game:HttpGet("https://raw.githubusercontent.com/SweetBloxy/SweetHub/refs/heads/main/SweetHubMMV"))()",
         Enabled = true
-    },
-    {
-        Name = "🪙 • Mm2 Farm",
-        Description = "MM2 coin farming",
-        Accent = Color3.fromRGB(100, 255, 160),
-        Url = "loadstring(game:HttpGet("https://api.rubis.lol/v2/scrap/TRj1pu/raw"))()",
-        Enabled = false
     },
     {
         Name = "☁️ • Wallhop",
