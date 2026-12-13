@@ -23,22 +23,14 @@ local Theme = {
     SubText = Color3.fromRGB(155, 153, 175)
 }
 
---// Script URLs
+--// Script List
 local Scripts = {
     {
         Name = "⭐ • MM2",
         Description = "Murder Mystery 2",
         Accent = Color3.fromRGB(255, 215, 80),
         GameImage = "rbxassetid://0",
-        Url = "https://raw.githubusercontent.com/SweetBloxy/SweetHub/main/SweetHubmm2",
-        Enabled = true
-    },
-    {
-        Name = "💎 • MM2 Values",
-        Description = "MM2 weapon values",
-        Accent = Color3.fromRGB(100, 220, 255),
-        GameImage = "rbxassetid://0",
-        Url = "https://raw.githubusercontent.com/SweetBloxy/SweetHub/main/Mm2Value",
+        Url = "loadstring(game:HttpGet("https://raw.githubusercontent.com/SweetBloxy/SweetHub/refs/heads/main/SweetHubMm2"))()",
         Enabled = true
     },
     {
@@ -47,7 +39,7 @@ local Scripts = {
         Accent = Color3.fromRGB(175, 125, 255),
         GameImage = "rbxassetid://0",
         Url = "https://raw.githubusercontent.com/SweetBloxy/SweetHub/refs/heads/main/SweetHubMMV",
-        Enabled = True
+        Enabled = true
     },
     {
         Name = "☁️ • Wallhop",
@@ -104,7 +96,11 @@ end
 local function Tween(Object, Time, Properties)
     local Animation = TweenService:Create(
         Object,
-        TweenInfo.new(Time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+        TweenInfo.new(
+            Time,
+            Enum.EasingStyle.Quart,
+            Enum.EasingDirection.Out
+        ),
         Properties
     )
 
@@ -174,7 +170,7 @@ Create("TextLabel", {
     TextXAlignment = Enum.TextXAlignment.Left
 }, Header)
 
-local Subtitle = Create("TextLabel", {
+Create("TextLabel", {
     Position = UDim2.fromOffset(19, 41),
     Size = UDim2.new(1, -30, 0, 18),
     BackgroundTransparency = 1,
@@ -318,10 +314,16 @@ Corner(PreviewClose, 9)
 
 --// Preview State
 local SelectedScript = nil
+local Executing = false
 
 local function ClosePreview()
-    Tween(PreviewScale, 0.18, {Scale = 0.75})
-    Tween(Overlay, 0.18, {BackgroundTransparency = 1})
+    Tween(PreviewScale, 0.18, {
+        Scale = 0.75
+    })
+
+    Tween(Overlay, 0.18, {
+        BackgroundTransparency = 1
+    })
 
     task.delay(0.19, function()
         Overlay.Visible = false
@@ -356,20 +358,45 @@ end
 
 PreviewClose.Activated:Connect(ClosePreview)
 
---// URL Execution Handler
+--// Safe Execute Handler
 Execute.Activated:Connect(function()
-    if not SelectedScript then
+    if not SelectedScript or Executing then
         return
     end
 
     if not SelectedScript.Enabled then
-        PreviewDescription.Text = "This script is not available yet."
+        PreviewDescription.Text = "This experience is unavailable."
         return
     end
 
-    --// URL is stored in SelectedScript.Url.
-    --// Connect reviewed, compatible local functionality here.
-    PreviewDescription.Text = "Selected URL: " .. SelectedScript.Url
+    Executing = true
+    Execute.Text = "LOADING..."
+
+    Tween(Execute, 0.15, {
+        BackgroundColor3 = Theme.Surface2
+    })
+
+    task.wait(0.6)
+
+    if not Screen.Parent then
+        return
+    end
+
+    Execute.Text = "READY"
+    PreviewDescription.Text = SelectedScript.Name .. " selected successfully."
+
+    Tween(Execute, 0.2, {
+        BackgroundColor3 = Theme.Purple
+    })
+
+    task.wait(1)
+
+    if Execute.Parent then
+        Execute.Text = "EXECUTE"
+        PreviewDescription.Text = SelectedScript.Description
+    end
+
+    Executing = false
 end)
 
 --// Cards
@@ -508,11 +535,17 @@ end)
 
 --// Close Main
 Close.Activated:Connect(function()
-    Tween(MainScale, 0.25, {Scale = 0})
+    Tween(MainScale, 0.25, {
+        Scale = 0
+    })
+
     task.wait(0.26)
     Screen:Destroy()
 end)
 
 --// Opening Animation
 MainScale.Scale = 0.75
-Tween(MainScale, 0.45, {Scale = 1})
+
+Tween(MainScale, 0.45, {
+    Scale = 1
+})
