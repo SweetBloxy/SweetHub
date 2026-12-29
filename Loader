@@ -1,621 +1,342 @@
---[[
-    Sweet Hub Loader — v4 "two-column"
-    loadstring(game:HttpGet("<raw>"))()
-]]
+-- Script Selector
+-- Two tabs: Game Scripts / Universal
+-- Touch a tile -> preview window -> Execute button
+-- Bloxfruit tile is a placeholder: shows "Under construction" instead of Execute.
 
-local TweenService     = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
 
-local parentGui =
-    (typeof(gethui)         == "function" and gethui()) or
-    (typeof(get_hidden_gui) == "function" and get_hidden_gui()) or
-    game:GetService("CoreGui")
-
-if parentGui:FindFirstChild("PSweetLoader") then
-    parentGui.PSweetLoader:Destroy()
-end
-
-local BG_URL = "rbxthumb://type=Asset&id=97111515695352&w=420&h=420"
-
-local CARDS = {
-    { name = "MMV",     desc = "Murder Mystery Vault", url = "https://raw.githubusercontent.com/SweetBloxy/SweetHub/refs/heads/main/SweetHubMMV",     tint = Color3.fromRGB(255, 110, 140) },
-    { name = "MM2",     desc = "Murder Mystery 2",     url = "https://raw.githubusercontent.com/SweetBloxy/SweetHub/refs/heads/main/SweetHubMm2",     tint = Color3.fromRGB(255, 160, 90)  },
-    { name = "Rivals",  desc = "Rivals Script",        url = "https://raw.githubusercontent.com/SweetBloxy/SweetHub/refs/heads/main/SweetHubRivals",  tint = Color3.fromRGB(120, 200, 255) },
-    { name = "Wallhop", desc = "Wall Hop Helper",      url = "https://raw.githubusercontent.com/SweetBloxy/SweetHub/refs/heads/main/SweetHubWallhop", tint = Color3.fromRGB(130, 240, 170) },
-    { name = "Fly",     desc = "Fly Ability",          url = "https://raw.githubusercontent.com/SweetBloxy/SweetHub/refs/heads/main/SweethubFly",     tint = Color3.fromRGB(180, 140, 255) },
+-- ============================================================
+-- CONFIG: script URLs (raw github / pastebin / etc)
+-- ============================================================
+local SCRIPT_URLS = {
+    Game = {
+        MMV        = "https://raw.githubusercontent.com/SweetBloxy/SweetHub/main/SweetHubMMV",
+        MM2        = "https://raw.githubusercontent.com/SweetBloxy/SweetHub/main/SweetHubMm2",
+        Bloxfruit  = "", -- under construction
+        Rivals     = "https://raw.githubusercontent.com/SweetBloxy/SweetHub/refs/heads/main/SweetHubRivals",
+    },
+    Universal = {
+        Wallhop    = "https://raw.githubusercontent.com/SweetBloxy/SweetHub/main/SweetHubWallhop",
+        Fly        = "https://raw.githubusercontent.com/SweetBloxy/SweetHub/main/SweethubFly",
+    },
 }
 
-local COL = {
-    bg      = Color3.fromRGB(10, 12, 18),
-    header  = Color3.fromRGB(14, 16, 24),
-    card    = Color3.fromRGB(20, 23, 32),
-    stroke  = Color3.fromRGB(44, 48, 62),
-    accent  = Color3.fromRGB(96, 128, 255),
-    accent2 = Color3.fromRGB(160, 100, 255),
-    text    = Color3.fromRGB(240, 243, 250),
-    dim     = Color3.fromRGB(140, 148, 168),
-    ok      = Color3.fromRGB(90, 220, 140),
-    err     = Color3.fromRGB(255, 100, 110),
-    warn    = Color3.fromRGB(255, 200, 90),
+-- Tiles flagged as under construction (label -> true)
+local UNDER_CONSTRUCTION = {
+    Bloxfruit = true,
 }
 
-local MAIN_W, MAIN_H = 470, 490
-local HDR_H    = 52
-local FTR_H    = 26
-local PAD      = 11
-local CARD_W   = 216   -- 2 * 216 + 11 gap = 443 fits in 448 content width
-local CARD_H   = 116
-local CARD_GAP = 11
+-- Thumbnails: asset ids from Roblox
+local THUMBNAILS = {
+    MMV       = "rbxassetid://76274874346374",
+    MM2       = "rbxassetid://118358281503465",
+    Bloxfruit = "rbxassetid://130320644204627",
+    Rivals    = "rbxassetid://99995375037779",
+    Universal = "rbxassetid://0", -- shared universal icon placeholder
+}
 
-local function tw(obj, t, props, style, dir)
-    local ti = TweenInfo.new(t, style or Enum.EasingStyle.Quart, dir or Enum.EasingDirection.Out)
-    local tween = TweenService:Create(obj, ti, props)
-    tween:Play()
-    return tween
+-- ============================================================
+-- GUI
+-- ============================================================
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "ScriptSelector"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local Main = Instance.new("Frame")
+Main.Name = "Main"
+Main.Size = UDim2.new(0, 520, 0, 420)
+Main.Position = UDim2.new(0.5, -260, 0.5, -210)
+Main.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
+Main.BorderSizePixel = 0
+Main.Active = true
+Main.Draggable = true
+Main.Parent = ScreenGui
+
+local Corner = Instance.new("UICorner")
+Corner.CornerRadius = UDim.new(0, 10)
+Corner.Parent = Main
+
+local Stroke = Instance.new("UIStroke")
+Stroke.Color = Color3.fromRGB(60, 60, 70)
+Stroke.Thickness = 1
+Stroke.Parent = Main
+
+-- Title bar
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -80, 0, 40)
+Title.Position = UDim2.new(0, 16, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "Script Selector"
+Title.TextColor3 = Color3.fromRGB(235, 235, 240)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 18
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Main
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 32, 0, 32)
+CloseBtn.Position = UDim2.new(1, -40, 0, 4)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 48)
+CloseBtn.Text = "X"
+CloseBtn.TextColor3 = Color3.fromRGB(220, 220, 230)
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 14
+CloseBtn.Parent = Main
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 6)
+CloseBtn.MouseButton1Click:Connect(function()
+    ScreenGui.Enabled = false
+end)
+
+-- Tabs
+local TabBar = Instance.new("Frame")
+TabBar.Size = UDim2.new(1, -32, 0, 36)
+TabBar.Position = UDim2.new(0, 16, 0, 48)
+TabBar.BackgroundTransparency = 1
+TabBar.Parent = Main
+
+local tabList = Instance.new("UIListLayout")
+tabList.FillDirection = Enum.FillDirection.Horizontal
+tabList.Padding = UDim.new(0, 8)
+tabList.Parent = TabBar
+
+local function makeTab(name, order)
+    local btn = Instance.new("TextButton")
+    btn.Name = name .. "Tab"
+    btn.Size = UDim2.new(0.5, -4, 1, 0)
+    btn.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+    btn.Text = name
+    btn.TextColor3 = Color3.fromRGB(200, 200, 210)
+    btn.Font = Enum.Font.GothamMedium
+    btn.TextSize = 14
+    btn.LayoutOrder = order
+    btn.Parent = TabBar
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    return btn
 end
 
-local function corner(inst, r)
-    local c = Instance.new("UICorner", inst)
-    c.CornerRadius = UDim.new(0, r)
-    return c
-end
+local GameTab  = makeTab("Game Script", 1)
+local UnivTab  = makeTab("Universal", 2)
 
--- ============================================================
--- ROOT
--- ============================================================
-local gui = Instance.new("ScreenGui")
-gui.Name = "PSweetLoader"
-gui.ResetOnSpawn = false
-gui.IgnoreGuiInset = true
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-gui.DisplayOrder = 999
-gui.Parent = parentGui
+-- Content area
+local Content = Instance.new("Frame")
+Content.Size = UDim2.new(1, -32, 1, -100)
+Content.Position = UDim2.new(0, 16, 0, 92)
+Content.BackgroundTransparency = 1
+Content.Parent = Main
 
-local main = Instance.new("Frame", gui)
-main.Size = UDim2.fromOffset(MAIN_W, MAIN_H)
-main.Position = UDim2.new(0.5, -MAIN_W / 2, 0.5, -MAIN_H / 2)
-main.BackgroundColor3 = COL.bg
-main.BorderSizePixel = 0
-main.ClipsDescendants = true
-corner(main, 14)
-
-local mainStroke = Instance.new("UIStroke", main)
-mainStroke.Color = COL.stroke
-mainStroke.Thickness = 1
-mainStroke.Transparency = 0.15
-
-local bg = Instance.new("ImageLabel", main)
-bg.Size = UDim2.fromScale(1, 1)
-bg.BackgroundTransparency = 1
-bg.Image = BG_URL
-bg.ScaleType = Enum.ScaleType.Crop
-bg.ZIndex = 0
-
-local overlay = Instance.new("Frame", main)
-overlay.Size = UDim2.fromScale(1, 1)
-overlay.BackgroundColor3 = Color3.fromRGB(6, 8, 14)
-overlay.BackgroundTransparency = 0.35
-overlay.BorderSizePixel = 0
-overlay.ZIndex = 1
-
-local og = Instance.new("UIGradient", overlay)
-og.Rotation = 135
-og.Transparency = NumberSequence.new({
-    NumberSequenceKeypoint.new(0, 0.1),
-    NumberSequenceKeypoint.new(1, 0.85),
-})
-
--- ============================================================
--- HEADER
--- ============================================================
-local header = Instance.new("Frame", main)
-header.Size = UDim2.new(1, 0, 0, HDR_H)
-header.BackgroundColor3 = COL.header
-header.BackgroundTransparency = 0.15
-header.BorderSizePixel = 0
-header.ZIndex = 3
-
-local hair = Instance.new("Frame", header)
-hair.Size = UDim2.new(1, 0, 0, 1)
-hair.Position = UDim2.new(0, 0, 1, -1)
-hair.BackgroundColor3 = COL.stroke
-hair.BackgroundTransparency = 0.5
-hair.BorderSizePixel = 0
-hair.ZIndex = 4
-
-local title = Instance.new("TextLabel", header)
-title.Position = UDim2.fromOffset(16, 8)
-title.Size = UDim2.new(0, 300, 0, 22)
-title.BackgroundTransparency = 1
-title.Text = "Sweet Hub"
-title.Font = Enum.Font.GothamBold
-title.TextSize = 20
-title.TextColor3 = COL.text
-title.TextXAlignment = Enum.TextXAlignment.Left
-title.ZIndex = 5
-
-local subtitle = Instance.new("TextLabel", header)
-subtitle.Position = UDim2.fromOffset(16, 30)
-subtitle.Size = UDim2.new(0, 300, 0, 14)
-subtitle.BackgroundTransparency = 1
-subtitle.Text = "loader · one-shot"
-subtitle.Font = Enum.Font.Gotham
-subtitle.TextSize = 11
-subtitle.TextColor3 = COL.dim
-subtitle.TextXAlignment = Enum.TextXAlignment.Left
-subtitle.ZIndex = 5
-
-local function headerBtn(glyph, xOff, baseCol, hoverCol, textCol)
-    local b = Instance.new("TextButton", header)
-    b.Size = UDim2.fromOffset(26, 26)
-    b.Position = UDim2.new(1, xOff, 0, 13)
-    b.BackgroundColor3 = baseCol
-    b.Text = glyph
-    b.Font = Enum.Font.GothamBold
-    b.TextSize = 16
-    b.TextColor3 = textCol
-    b.AutoButtonColor = false
-    b.ZIndex = 5
-    corner(b, 7)
-    b.MouseEnter:Connect(function() tw(b, 0.15, {BackgroundColor3 = hoverCol}) end)
-    b.MouseLeave:Connect(function() tw(b, 0.15, {BackgroundColor3 = baseCol}) end)
-    return b
-end
-
-local closeBtn = headerBtn("×", -38, Color3.fromRGB(40, 30, 36), Color3.fromRGB(72, 30, 36), COL.err)
-local minBtn   = headerBtn("−", -70, Color3.fromRGB(30, 32, 42), Color3.fromRGB(48, 50, 64), COL.dim)
-
-closeBtn.MouseButton1Click:Connect(function() gui:Destroy() end)
-
-do
-    local dragging, dragStart, startPos
-    header.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            dragging  = true
-            dragStart = input.Position
-            startPos  = main.Position
-            input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then dragging = false end
-            end)
-        end
-    end)
-    UserInputService.InputChanged:Connect(function(input)
-        if dragging and (
-            input.UserInputType == Enum.UserInputType.MouseMovement
-            or input.UserInputType == Enum.UserInputType.Touch
-        ) then
-            local d = input.Position - dragStart
-            main.Position = UDim2.new(
-                startPos.X.Scale, startPos.X.Offset + d.X,
-                startPos.Y.Scale, startPos.Y.Offset + d.Y
-            )
-        end
-    end)
-end
-
--- ============================================================
--- FOOTER
--- ============================================================
-local footer = Instance.new("Frame", main)
-footer.Position = UDim2.new(0, 0, 1, -FTR_H)
-footer.Size = UDim2.new(1, 0, 0, FTR_H)
-footer.BackgroundTransparency = 1
-footer.ZIndex = 3
-
-local footerDot = Instance.new("Frame", footer)
-footerDot.Position = UDim2.fromOffset(14, 9)
-footerDot.Size = UDim2.fromOffset(7, 7)
-footerDot.BackgroundColor3 = COL.ok
-footerDot.BorderSizePixel = 0
-footerDot.ZIndex = 4
-corner(footerDot, 4)
-
-local status = Instance.new("TextLabel", footer)
-status.Position = UDim2.fromOffset(28, 0)
-status.Size = UDim2.new(1, -42, 1, 0)
-status.BackgroundTransparency = 1
-status.Text = "ready"
-status.Font = Enum.Font.Gotham
-status.TextSize = 11
-status.TextColor3 = COL.dim
-status.TextXAlignment = Enum.TextXAlignment.Left
-status.ZIndex = 4
-
-local function setFooter(msg, col)
-    status.Text = msg
-    status.TextColor3 = col or COL.dim
-    footerDot.BackgroundColor3 = col or COL.ok
-end
-
--- ============================================================
--- CONTENT
--- ============================================================
-local content = Instance.new("Frame", main)
-content.Position = UDim2.fromOffset(0, HDR_H)
-content.Size = UDim2.new(1, 0, 1, -(HDR_H + FTR_H))
-content.BackgroundTransparency = 1
-content.ClipsDescendants = true
-content.ZIndex = 2
-
-local home = Instance.new("Frame", content)
-home.Size = UDim2.fromScale(1, 1)
-home.Position = UDim2.fromScale(0, 0)
-home.BackgroundTransparency = 1
-home.ZIndex = 2
-
-local scroll = Instance.new("ScrollingFrame", home)
-scroll.Position = UDim2.fromOffset(PAD, PAD)
-scroll.Size = UDim2.new(1, -PAD * 2, 1, -PAD * 2)
-scroll.BackgroundTransparency = 1
-scroll.BorderSizePixel = 0
-scroll.ScrollBarThickness = 3
-scroll.ScrollBarImageColor3 = COL.stroke
-scroll.ScrollBarImageTransparency = 0.4
-scroll.CanvasSize = UDim2.new()
-scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-scroll.ZIndex = 3
-
-local grid = Instance.new("UIGridLayout", scroll)
-grid.CellSize = UDim2.fromOffset(CARD_W, CARD_H)
-grid.CellPadding = UDim2.fromOffset(CARD_GAP, CARD_GAP)
+local grid = Instance.new("UIGridLayout")
+grid.CellSize = UDim2.new(0, 110, 0, 130)
+grid.CellPadding = UDim2.new(0, 8, 0, 8)
 grid.SortOrder = Enum.SortOrder.LayoutOrder
-grid.HorizontalAlignment = Enum.HorizontalAlignment.Center
-grid.FillDirectionMaxCells = 2   -- hard two-column lock
-
--- DETAIL
-local detail = Instance.new("Frame", content)
-detail.Size = UDim2.fromScale(1, 1)
-detail.Position = UDim2.fromScale(1, 0)
-detail.BackgroundTransparency = 1
-detail.ZIndex = 6
-
-local backBtn = Instance.new("TextButton", detail)
-backBtn.Size = UDim2.fromOffset(32, 32)
-backBtn.Position = UDim2.fromOffset(12, 12)
-backBtn.BackgroundColor3 = Color3.fromRGB(28, 32, 44)
-backBtn.Text = "‹"
-backBtn.Font = Enum.Font.GothamBold
-backBtn.TextSize = 20
-backBtn.TextColor3 = COL.text
-backBtn.AutoButtonColor = false
-backBtn.ZIndex = 10
-corner(backBtn, 9)
-backBtn.MouseEnter:Connect(function() tw(backBtn, 0.15, {BackgroundColor3 = Color3.fromRGB(42, 46, 62)}) end)
-backBtn.MouseLeave:Connect(function() tw(backBtn, 0.15, {BackgroundColor3 = Color3.fromRGB(28, 32, 44)}) end)
-
-local thumb = Instance.new("ImageLabel", detail)
-thumb.Position = UDim2.fromOffset(12, 54)
-thumb.Size = UDim2.new(1, -24, 0, 150)
-thumb.BackgroundColor3 = COL.card
-thumb.Image = BG_URL
-thumb.ScaleType = Enum.ScaleType.Crop
-thumb.ZIndex = 8
-corner(thumb, 11)
-
-local thumbTint = Instance.new("Frame", thumb)
-thumbTint.Size = UDim2.fromScale(1, 1)
-thumbTint.BackgroundColor3 = Color3.fromRGB(8, 10, 16)
-thumbTint.BackgroundTransparency = 0.55
-thumbTint.BorderSizePixel = 0
-thumbTint.ZIndex = 9
-corner(thumbTint, 11)
-
-local thumbStroke = Instance.new("UIStroke", thumb)
-thumbStroke.Thickness = 1
-thumbStroke.Transparency = 0.6
-
-local dTitle = Instance.new("TextLabel", detail)
-dTitle.Position = UDim2.new(0, 16, 0, 214)
-dTitle.Size = UDim2.new(1, -32, 0, 26)
-dTitle.BackgroundTransparency = 1
-dTitle.Font = Enum.Font.GothamBold
-dTitle.TextSize = 21
-dTitle.TextColor3 = COL.text
-dTitle.TextXAlignment = Enum.TextXAlignment.Left
-dTitle.ZIndex = 8
-
-local dDesc = Instance.new("TextLabel", detail)
-dDesc.Position = UDim2.new(0, 16, 0, 242)
-dDesc.Size = UDim2.new(1, -32, 0, 16)
-dDesc.BackgroundTransparency = 1
-dDesc.Font = Enum.Font.Gotham
-dDesc.TextSize = 12
-dDesc.TextColor3 = COL.dim
-dDesc.TextXAlignment = Enum.TextXAlignment.Left
-dDesc.ZIndex = 8
-
-local dUrlLabel = Instance.new("TextLabel", detail)
-dUrlLabel.Position = UDim2.new(0, 16, 0, 272)
-dUrlLabel.Size = UDim2.new(1, -32, 0, 12)
-dUrlLabel.BackgroundTransparency = 1
-dUrlLabel.Text = "SOURCE"
-dUrlLabel.Font = Enum.Font.GothamBold
-dUrlLabel.TextSize = 10
-dUrlLabel.TextColor3 = COL.dim
-dUrlLabel.TextXAlignment = Enum.TextXAlignment.Left
-dUrlLabel.ZIndex = 8
-
-local dUrl = Instance.new("TextLabel", detail)
-dUrl.Position = UDim2.new(0, 16, 0, 286)
-dUrl.Size = UDim2.new(1, -32, 0, 36)
-dUrl.BackgroundTransparency = 1
-dUrl.Font = Enum.Font.Code
-dUrl.TextSize = 10
-dUrl.TextColor3 = Color3.fromRGB(160, 175, 200)
-dUrl.TextXAlignment = Enum.TextXAlignment.Left
-dUrl.TextYAlignment = Enum.TextYAlignment.Top
-dUrl.TextWrapped = true
-dUrl.ZIndex = 8
-
-local execBtn = Instance.new("TextButton", detail)
-execBtn.Position = UDim2.new(0, 16, 1, -58)
-execBtn.Size = UDim2.new(1, -32, 0, 44)
-execBtn.BackgroundColor3 = COL.accent
-execBtn.Text = "Execute"
-execBtn.Font = Enum.Font.GothamBold
-execBtn.TextSize = 15
-execBtn.TextColor3 = Color3.new(1, 1, 1)
-execBtn.AutoButtonColor = false
-execBtn.ZIndex = 8
-corner(execBtn, 11)
-
-local execGrad = Instance.new("UIGradient", execBtn)
-execGrad.Rotation = 0
-
-local execStroke = Instance.new("UIStroke", execBtn)
-execStroke.Color = COL.accent
-execStroke.Thickness = 2
-execStroke.Transparency = 1
-
-local pulseTween
-local function startPulse(col)
-    if pulseTween then pulseTween:Cancel() end
-    execStroke.Color = col
-    execStroke.Transparency = 0.1
-    local ti = TweenInfo.new(1.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
-    pulseTween = TweenService:Create(execStroke, ti, { Transparency = 0.85 })
-    pulseTween:Play()
-end
-
-execBtn.MouseEnter:Connect(function()
-    tw(execBtn, 0.15, {Size = UDim2.new(1, -28, 0, 46)})
-end)
-execBtn.MouseLeave:Connect(function()
-    tw(execBtn, 0.15, {Size = UDim2.new(1, -32, 0, 44)})
-end)
+grid.Parent = Content
 
 -- ============================================================
--- VIEW LOGIC
+-- Preview window
 -- ============================================================
-local detailBusy = false
-local currentData = nil
+local Preview = Instance.new("Frame")
+Preview.Name = "Preview"
+Preview.Size = UDim2.new(0, 260, 0, 300)
+Preview.Position = UDim2.new(0.5, -130, 0.5, -150)
+Preview.BackgroundColor3 = Color3.fromRGB(28, 28, 34)
+Preview.BorderSizePixel = 0
+Preview.Visible = false
+Preview.ZIndex = 5
+Preview.Parent = Main
 
-local function openDetail(data)
-    currentData = data
-    dTitle.Text = data.name
-    dDesc.Text = data.desc
-    dUrl.Text  = data.url
-    execBtn.Text = "Execute"
-    execGrad.Color = ColorSequence.new(data.tint, COL.accent2)
-    execBtn.BackgroundColor3 = data.tint
-    startPulse(data.tint)
-    tw(home,   0.35, { Position = UDim2.fromScale(-1, 0) })
-    tw(detail, 0.35, { Position = UDim2.fromScale(0, 0) })
-end
+Instance.new("UICorner", Preview).CornerRadius = UDim.new(0, 10)
 
-local function closeDetail()
-    tw(home,   0.35, { Position = UDim2.fromScale(0, 0) })
-    tw(detail, 0.35, { Position = UDim2.fromScale(1, 0) })
-end
+local pStroke = Instance.new("UIStroke")
+pStroke.Color = Color3.fromRGB(80, 80, 100)
+pStroke.Thickness = 1
+pStroke.Parent = Preview
 
-backBtn.MouseButton1Click:Connect(function()
-    if detailBusy then return end
-    closeDetail()
-end)
+local PThumb = Instance.new("ImageLabel")
+PThumb.Name = "Thumb"
+PThumb.Size = UDim2.new(1, -20, 0, 150)
+PThumb.Position = UDim2.new(0, 10, 0, 10)
+PThumb.BackgroundColor3 = Color3.fromRGB(40, 40, 48)
+PThumb.Image = ""
+PThumb.ScaleType = Enum.ScaleType.Crop
+PThumb.Parent = Preview
+Instance.new("UICorner", PThumb).CornerRadius = UDim.new(0, 6)
 
-execBtn.MouseButton1Click:Connect(function()
-    if not currentData or detailBusy then return end
-    detailBusy = true
+local PName = Instance.new("TextLabel")
+PName.Name = "Name"
+PName.Size = UDim2.new(1, -20, 0, 30)
+PName.Position = UDim2.new(0, 10, 0, 168)
+PName.BackgroundTransparency = 1
+PName.Text = ""
+PName.TextColor3 = Color3.fromRGB(235, 235, 240)
+PName.Font = Enum.Font.GothamBold
+PName.TextSize = 16
+PName.TextXAlignment = Enum.TextXAlignment.Left
+PName.Parent = Preview
 
-    tw(execBtn, 0.08, { Size = UDim2.new(1, -42, 0, 40) })
-    task.wait(0.08)
-    tw(execBtn, 0.08, { Size = UDim2.new(1, -32, 0, 44) })
+local ExecuteBtn = Instance.new("TextButton")
+ExecuteBtn.Size = UDim2.new(1, -20, 0, 40)
+ExecuteBtn.Position = UDim2.new(0, 10, 1, -52)
+ExecuteBtn.BackgroundColor3 = Color3.fromRGB(64, 156, 255)
+ExecuteBtn.Text = "Execute"
+ExecuteBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+ExecuteBtn.Font = Enum.Font.GothamBold
+ExecuteBtn.TextSize = 15
+ExecuteBtn.Parent = Preview
+Instance.new("UICorner", ExecuteBtn).CornerRadius = UDim.new(0, 6)
 
-    execBtn.Text = "Loading…"
-    execGrad.Color = ColorSequence.new(COL.warn, COL.warn)
-    setFooter("fetching " .. currentData.name .. "…", COL.warn)
+local CancelBtn = Instance.new("TextButton")
+CancelBtn.Size = UDim2.new(0, 70, 0, 28)
+CancelBtn.Position = UDim2.new(1, -80, 0, 8)
+CancelBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 58)
+CancelBtn.Text = "Close"
+CancelBtn.TextColor3 = Color3.fromRGB(220, 220, 230)
+CancelBtn.Font = Enum.Font.GothamMedium
+CancelBtn.TextSize = 12
+CancelBtn.ZIndex = 6
+CancelBtn.Parent = Preview
+Instance.new("UICorner", CancelBtn).CornerRadius = UDim.new(0, 6)
 
-    local ok, err = pcall(function()
-        local src = game:HttpGet(currentData.url)
-        if type(src) ~= "string" or #src < 10 then error("empty response from url") end
-        local fn = loadstring(src)
-        if type(fn) ~= "function" then error("loadstring returned non-function") end
-        fn()
-    end)
-
-    if ok then
-        execBtn.Text = "✓  Executed"
-        execGrad.Color = ColorSequence.new(COL.ok, COL.ok)
-        setFooter(currentData.name .. " loaded · closing", COL.ok)
-
-        task.delay(0.6, function()
-            local t = TweenService:Create(
-                main,
-                TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-                { BackgroundTransparency = 1, Size = UDim2.fromOffset(MAIN_W * 0.9, MAIN_H * 0.9) }
-            )
-            t:Play()
-            t.Completed:Wait()
-            gui:Destroy()
-        end)
-    else
-        execBtn.Text = "✗  Failed"
-        execGrad.Color = ColorSequence.new(COL.err, COL.err)
-        setFooter("error: " .. tostring(err):sub(1, 50), COL.err)
-
-        task.wait(1.8)
-        if currentData then
-            execBtn.Text = "Execute"
-            execGrad.Color = ColorSequence.new(currentData.tint, COL.accent2)
-        end
-        setFooter("ready", COL.dim)
-        detailBusy = false
+-- ============================================================
+-- Execution
+-- ============================================================
+local function loadAndRun(url)
+    if not url or url == "" then
+        return false, "no url"
     end
+    local ok, src = pcall(function()
+        return game:HttpGet(url)
+    end)
+    if not ok or not src then
+        return false, "fetch failed"
+    end
+    local fn, err = loadstring(src)
+    if not fn then
+        return false, "loadstring failed"
+    end
+    local ran, rerr = pcall(fn)
+    if not ran then
+        return false, "runtime error"
+    end
+    return true
+end
+
+local currentTarget = nil
+local currentTab = "Game"
+
+local function openPreview(label, thumb, tab)
+    currentTarget = label
+    currentTab = tab
+    PName.Text = (tab == "Universal") and (label .. " (Universal)") or label
+    PThumb.Image = thumb or ""
+    Preview.Visible = true
+    Preview.ZIndex = 5
+
+    if UNDER_CONSTRUCTION[label] then
+        ExecuteBtn.Text = "Under construction"
+        ExecuteBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 80)
+        ExecuteBtn.AutoButtonColor = false
+        ExecuteBtn.Active = false
+    else
+        ExecuteBtn.Text = "Execute"
+        ExecuteBtn.BackgroundColor3 = Color3.fromRGB(64, 156, 255)
+        ExecuteBtn.AutoButtonColor = true
+        ExecuteBtn.Active = true
+    end
+end
+
+CancelBtn.MouseButton1Click:Connect(function()
+    Preview.Visible = false
+end)
+
+ExecuteBtn.MouseButton1Click:Connect(function()
+    if UNDER_CONSTRUCTION[currentTarget] then
+        return
+    end
+    local url = (currentTab == "Universal")
+        and SCRIPT_URLS.Universal[currentTarget]
+        or SCRIPT_URLS.Game[currentTarget]
+    ExecuteBtn.Text = "Running..."
+    ExecuteBtn.BackgroundColor3 = Color3.fromRGB(120, 120, 130)
+    local ok = loadAndRun(url)
+    ExecuteBtn.Text = ok and "Executed" or "Failed"
+    ExecuteBtn.BackgroundColor3 = ok
+        and Color3.fromRGB(64, 200, 120)
+        or Color3.fromRGB(200, 70, 70)
+    task.wait(1.2)
+    ExecuteBtn.Text = "Execute"
+    ExecuteBtn.BackgroundColor3 = Color3.fromRGB(64, 156, 255)
+    Preview.Visible = false
 end)
 
 -- ============================================================
--- CARD FACTORY
+-- Tiles
 -- ============================================================
-local function makeCard(data, order)
-    local card = Instance.new("Frame", scroll)
-    card.Name = data.name
-    card.BackgroundColor3 = COL.card
-    card.BackgroundTransparency = 1
-    card.BorderSizePixel = 0
-    card.LayoutOrder = order
-    card.ClipsDescendants = true
-    card.ZIndex = 3
-    corner(card, 11)
+local function makeTile(label, thumb, tab, order)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0, 110, 0, 130)
+    btn.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+    btn.BorderSizePixel = 0
+    btn.Text = ""
+    btn.LayoutOrder = order
+    btn.Parent = Content
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
 
-    local cardStroke = Instance.new("UIStroke", card)
-    cardStroke.Color = COL.stroke
-    cardStroke.Thickness = 1
-    cardStroke.Transparency = 0.15
+    local img = Instance.new("ImageLabel")
+    img.Size = UDim2.new(1, -12, 0, 84)
+    img.Position = UDim2.new(0, 6, 0, 6)
+    img.BackgroundColor3 = Color3.fromRGB(50, 50, 58)
+    img.Image = thumb
+    img.ScaleType = Enum.ScaleType.Crop
+    img.Parent = btn
+    Instance.new("UICorner", img).CornerRadius = UDim.new(0, 6)
 
-    local scale = Instance.new("UIScale", card)
-    scale.Scale = 0.92
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -12, 0, 28)
+    lbl.Position = UDim2.new(0, 6, 1, -34)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = (tab == "Universal") and "Universal" or label
+    lbl.TextColor3 = Color3.fromRGB(230, 230, 235)
+    lbl.Font = Enum.Font.GothamMedium
+    lbl.TextSize = 12
+    lbl.Parent = btn
 
-    local tint = Instance.new("Frame", card)
-    tint.Size = UDim2.fromScale(1, 1)
-    tint.BackgroundColor3 = data.tint
-    tint.BackgroundTransparency = 0.86
-    tint.BorderSizePixel = 0
-    tint.ZIndex = 3
-
-    local tintGrad = Instance.new("UIGradient", tint)
-    tintGrad.Color = ColorSequence.new(data.tint, COL.accent2)
-    tintGrad.Rotation = 45
-    tintGrad.Transparency = NumberSequence.new({
-        NumberSequenceKeypoint.new(0, 0.7),
-        NumberSequenceKeypoint.new(1, 1),
-    })
-
-    -- icon (slightly smaller for narrow cards)
-    local icon = Instance.new("Frame", card)
-    icon.Size = UDim2.fromOffset(34, 34)
-    icon.Position = UDim2.fromOffset(10, 10)
-    icon.BackgroundColor3 = data.tint
-    icon.BorderSizePixel = 0
-    icon.ZIndex = 5
-    corner(icon, 9)
-
-    local iconGrad = Instance.new("UIGradient", icon)
-    iconGrad.Color = ColorSequence.new(data.tint, COL.accent2)
-    iconGrad.Rotation = 45
-
-    local initial = Instance.new("TextLabel", icon)
-    initial.Size = UDim2.fromScale(1, 1)
-    initial.BackgroundTransparency = 1
-    initial.Text = data.name:sub(1, 1)
-    initial.Font = Enum.Font.GothamBold
-    initial.TextSize = 17
-    initial.TextColor3 = Color3.new(1, 1, 1)
-    initial.ZIndex = 6
-
-    local t = Instance.new("TextLabel", card)
-    t.Position = UDim2.fromOffset(52, 12)
-    t.Size = UDim2.new(1, -60, 0, 20)
-    t.BackgroundTransparency = 1
-    t.Text = data.name
-    t.Font = Enum.Font.GothamBold
-    t.TextSize = 14
-    t.TextColor3 = COL.text
-    t.TextXAlignment = Enum.TextXAlignment.Left
-    t.TextTruncate = Enum.TextTruncate.AtEnd
-    t.ZIndex = 5
-
-    local d = Instance.new("TextLabel", card)
-    d.Position = UDim2.fromOffset(52, 32)
-    d.Size = UDim2.new(1, -60, 0, 14)
-    d.BackgroundTransparency = 1
-    d.Text = data.desc
-    d.Font = Enum.Font.Gotham
-    d.TextSize = 10
-    d.TextColor3 = COL.dim
-    d.TextXAlignment = Enum.TextXAlignment.Left
-    d.TextTruncate = Enum.TextTruncate.AtEnd
-    d.ZIndex = 5
-
-    local hint = Instance.new("TextLabel", card)
-    hint.Position = UDim2.new(0, 10, 1, -20)
-    hint.Size = UDim2.new(1, -20, 0, 14)
-    hint.BackgroundTransparency = 1
-    hint.Text = "open  ›"
-    hint.Font = Enum.Font.GothamMedium
-    hint.TextSize = 10
-    hint.TextColor3 = data.tint
-    hint.TextXAlignment = Enum.TextXAlignment.Left
-    hint.ZIndex = 5
-
-    local click = Instance.new("TextButton", card)
-    click.Size = UDim2.fromScale(1, 1)
-    click.BackgroundTransparency = 1
-    click.Text = ""
-    click.ZIndex = 7
-
-    task.delay(0.06 * order, function()
-        tw(scale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
-        tw(card, 0.4, { BackgroundTransparency = 0.25 })
+    btn.MouseButton1Click:Connect(function()
+        openPreview(label, thumb, tab)
     end)
-
-    click.MouseEnter:Connect(function()
-        tw(scale, 0.18, { Scale = 1.03 })
-        tw(cardStroke, 0.18, { Color = data.tint, Transparency = 0 })
-        tw(card, 0.18, { BackgroundTransparency = 0.05 })
-    end)
-    click.MouseLeave:Connect(function()
-        tw(scale, 0.18, { Scale = 1 })
-        tw(cardStroke, 0.18, { Color = COL.stroke, Transparency = 0.15 })
-        tw(card, 0.18, { BackgroundTransparency = 0.25 })
-    end)
-
-    click.MouseButton1Click:Connect(function()
-        tw(scale, 0.08, { Scale = 0.95 })
-        task.wait(0.09)
-        tw(scale, 0.12, { Scale = 1 }, Enum.EasingStyle.Back)
-        openDetail(data)
-    end)
-
-    return card
 end
 
-for i, data in ipairs(CARDS) do
-    makeCard(data, i)
+local function populate(tab)
+    for _, child in ipairs(Content:GetChildren()) do
+        if child:IsA("TextButton") then child:Destroy() end
+    end
+    if tab == "Game" then
+        local order = 0
+        for name, _ in pairs(SCRIPT_URLS.Game) do
+            order += 1
+            makeTile(name, THUMBNAILS[name] or "", "Game", order)
+        end
+    else
+        local order = 0
+        for name, _ in pairs(SCRIPT_URLS.Universal) do
+            order += 1
+            makeTile(name, THUMBNAILS.Universal, "Universal", order)
+        end
+    end
 end
 
--- ============================================================
--- MINIMIZE
--- ============================================================
-local minimized = false
-minBtn.MouseButton1Click:Connect(function()
-    minimized = not minimized
-    local targetH = minimized and HDR_H or MAIN_H
-    tw(main, 0.3, { Size = UDim2.fromOffset(MAIN_W, targetH) })
-    content.Visible = not minimized
-    footer.Visible  = not minimized
-    minBtn.Text = minimized and "+" or "−"
-end)
+-- Tab switching
+local function setActive(tab)
+    currentTab = tab
+    GameTab.BackgroundColor3 = (tab == "Game") and Color3.fromRGB(64, 156, 255) or Color3.fromRGB(35, 35, 42)
+    UnivTab.BackgroundColor3 = (tab == "Universal") and Color3.fromRGB(64, 156, 255) or Color3.fromRGB(35, 35, 42)
+    GameTab.TextColor3 = (tab == "Game") and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(200, 200, 210)
+    UnivTab.TextColor3 = (tab == "Universal") and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(200, 200, 210)
+    populate(tab)
+end
 
--- ============================================================
--- INTRO
--- ============================================================
-main.BackgroundTransparency = 1
-mainStroke.Transparency = 1
-bg.ImageTransparency = 1
-header.BackgroundTransparency = 1
+GameTab.MouseButton1Click:Connect(function() setActive("Game") end)
+UnivTab.MouseButton1Click:Connect(function() setActive("Universal") end)
 
-tw(main, 0.3, { BackgroundTransparency = 0 })
-tw(bg, 0.6, { ImageTransparency = 0 })
-tw(header, 0.4, { BackgroundTransparency = 0.15 })
-tw(mainStroke, 0.4, { Transparency = 0.15 })
+setActive("Game")
