@@ -1,6 +1,6 @@
  -- =============================================
--- WALLHOP V2.0 - IMPROVED
--- Made By SweetBloxy
+-- WALLHOP V3.0 - IMPROVED
+-- Made By Nova
 -- =============================================
 -- Controls:
 -- (-) Minus = ON/OFF
@@ -581,4 +581,182 @@ UserInputService.InputChanged:Connect(function(input)
     end
 end)
 
-UserInputServic
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragStartPos = nil
+        isDragging = false
+    end
+end)
+
+-- =============================================
+-- IMPROVED WALLHOP LOGIC
+-- =============================================
+
+local function hasWallNearby(root)
+    if not root then return false end
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {player.Character or {}}
+
+    local pos = root.Position + Vector3.new(0, -1.5, 0)
+    local dirs = {
+        root.CFrame.RightVector * Settings.WallDistance,
+        -root.CFrame.RightVector * Settings.WallDistance,
+        root.CFrame.LookVector * Settings.WallDistance,
+        -root.CFrame.LookVector * Settings.WallDistance
+    }
+
+    for _, dir in ipairs(dirs) do
+        local result = Workspace:Raycast(pos, dir, params)
+        if result and result.Instance.CanCollide then
+            return true, result.Normal
+        end
+    end
+    return false, nil
+end
+
+local function getContactCount(char, root)
+    if not root then return 0 end
+    local params = OverlapParams.new()
+    params.FilterDescendantsInstances = {char}
+    local parts = Workspace:GetPartBoundsInBox(root.CFrame * CFrame.new(0, -1.8, 0), Vector3.new(4, 3.5, 4), params)
+    local count = 0
+    for _, p in ipairs(parts) do
+        if p:IsA("BasePart") and p.CanCollide and p.Material ~= Enum.Material.Air then
+            count += 1
+        end
+    end
+    return count
+end
+
+local function getHorizontalMoveDir()
+    local right = UserInputService:IsKeyDown(Enum.KeyCode.D) or UserInputService:IsKeyDown(Enum.KeyCode.Right)
+    local left = UserInputService:IsKeyDown(Enum.KeyCode.A) or UserInputService:IsKeyDown(Enum.KeyCode.Left)
+    if right and not left then return 1
+    elseif left and not right then return -1
+    else return 0 end
+end
+
+-- Mode 1: Infinite Jump (Improved)
+UserInputService.JumpRequest:Connect(function()
+    if not enabled or currentMode ~= 1 then return end
+    local char = player.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not hum or not root then return end
+
+    if tick() - mode1_lastJump < Settings.Mode1_Cooldown then return end
+    
+    local hasWall, normal = hasWallNearby(root)
+    if not hasWall then return end
+
+    mode1_lastJump = tick()
+    hum:ChangeState(Enum.HumanoidStateType.Jumping)
+    local vel = root.AssemblyLinearVelocity
+    local boost = Settings.JumpPower + math.random(-3, 5)
+    root.AssemblyLinearVelocity = Vector3.new(vel.X, boost, vel.Z)
+    wallhopCount = wallhopCount + 1
+    
+    if Settings.VisualFeedback then
+        counterLbl.Visible = true
+        counterLbl.Text = "x" .. wallhopCount
+        task.delay(0.5, function()
+            if not enabled or currentMode == 2 then
+                counterLbl.Visible = false
+            end
+        end)
+    end
+end)
+
+-- Mode 2: Cam Flick (Improved with better detection)
+RunService.Heartbeat:Connect(function(deltaTime)
+    if not enabled or currentMode ~= 2 then return end
+    
+    local char = player.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not hum or not root then return end
+
+    -- Reset chain when not in air
+    if hum:GetState() ~= Enum.HumanoidStateType.Freefall and hum:GetState() ~= Enum.HumanoidStateType.Jumping then
+        mode2_jumpChain = 0
+        if Settings.VisualFeedback then
+            counterLbl.Visible = false
+        end
+        return
+    end
+
+    -- Check if space is held
+    local isJumping = UserInputService:IsKeyDown(Enum.KeyCode.Space) or hum.Jump
+    if not isJumping then return end
+    
+    -- Chain limit check
+    if mode2_jumpChain >= Settings.MaxChain then return end
+    
+    -- Cooldown check
+    if tick() - mode2_lastJumpTime < Settings.Mode2_Cooldown then return end
+    
+    -- Contact check (needs at least 2 contacts for wallhop)
+    local contactCount = getContactCount(char, root)
+    if contactCount < 2 then return end
+
+    -- Execute wallhop
+    mode2_lastJumpTime = tick()
+    mode2_jumpChain = mode2_jumpChain + 1
+    wallhopCount = wallhopCount + 1
+
+    -- Get movement direction for flick
+    local dir = getHorizontalMoveDir()
+    local sign = dir == 0 and 1 or dir
+    local flickAngle = Settings.FlickAngle * sign + math.random(-3, 3)
+    local flickRad = math.rad(flickAngle)
+
+    local camera = Workspace.CurrentCamera
+    local oldRoot = root.CFrame
+    local oldCam = camera.CFrame
+
+    -- Apply flick
+    root.CFrame = oldRoot * CFrame.Angles(0, flickRad, 0)
+    camera.CFrame = oldCam * CFrame.Angles(0, flickRad, 0)
+
+    -- Apply jump velocity
+    local vel = root.AssemblyLinearVelocity
+    local jumpPower = Settings.JumpPower + math.random(-2, 4)
+    root.AssemblyLinearVelocity = Vector3.new(vel.X, jumpPower, vel.Z)
+    
+    -- Play feedback
+    playFeedback()
+
+    -- Snap back after duration
+    task.delay(Settings.SnapDuration, function()
+        if root and root.Parent and camera then
+            pcall(function()
+                root.CFrame = root.CFrame * CFrame.Angles(0, -flickRad, 0)
+                camera.CFrame = camera.CFrame * CFrame.Angles(0, -flickRad, 0)
+            end)
+        end
+    end)
+end)
+
+-- Reset counter on death/respawn
+player.CharacterAdded:Connect(function()
+    wallhopCount = 0
+    mode2_jumpChain = 0
+    mode1_lastJump = 0
+    mode2_lastJumpTime = 0
+    counterLbl.Visible = false
+end)
+
+-- Init
+updateTabs()
+setEnabled(false)
+
+-- Welcome notification
+task.wait(1)
+game:GetService("StarterGui"):SetCore("SendNotification", {
+    Title = "Wallhop V3.0 Loaded",
+    Text = "Made By Nova | Press (-) to start",
+    Duration = 3
+})
+
+print("Wallhop V3.0 loaded | Made By SweetBloxy | (-) = ON/OFF • LCtrl = Inf Jump • RAlt = Cam Flick")
